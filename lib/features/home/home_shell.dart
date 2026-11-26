@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:warungku/features/screens/product_list_screen.dart';
+
+import '../../core/theme/app_theme.dart';
+import '../dashboard/screens/dashboard_screen.dart';
+import '../pos/screens/pos_screen.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key});
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  // Default ke tab 0 (Beranda Laba Bersih) agar laporan harian langsung terlihat
+  int _currentIndex = 0;
+  int _dataSyncVersion = 0;
+
+  static const _titles = ['BERANDA LABA', 'KASIR CEPAT', 'STOK SEMBAKO'];
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = <Widget>[
+      DashboardScreen(
+        key: ValueKey('dashboard_$_dataSyncVersion'),
+      ),
+      PosScreen(
+        onCheckoutSuccess: () {
+          setState(() => _dataSyncVersion++);
+        },
+      ),
+      ProductListScreen(
+        key: ValueKey('inventory_$_dataSyncVersion'),
+      ),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Row(
+          children: [
+            Container(
+              width: 10,
+              height: 10,
+              color: AppColors.signalRed,
+            ),
+            const SizedBox(width: 10),
+            Text(_titles[_currentIndex]),
+          ],
+        ),
+        actions: [
+          IconButton(
+            tooltip: 'Keluar Akun',
+            icon: const Icon(Icons.logout_sharp, color: AppColors.ink),
+            onPressed: () async {
+              await Supabase.instance.client.auth.signOut();
+            },
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _currentIndex,
+        children: pages,
+      ),
+      bottomNavigationBar: Container(
+        decoration: const BoxDecoration(
+          color: AppColors.surface,
+          border: Border(
+            top: BorderSide(color: AppColors.ink, width: 1.5),
+          ),
+        ),
+        child: SafeArea(
+          child: SizedBox(
+            height: 60,
+            child: Row(
+              children: [
+                _NavTab(
+                  index: '01',
+                  label: 'BERANDA',
+                  selected: _currentIndex == 0,
+                  onTap: () => setState(() => _currentIndex = 0),
+                ),
+                const VerticalDivider(width: 1, color: AppColors.rule),
+                _NavTab(
+                  index: '02',
+                  label: 'KASIR',
+                  selected: _currentIndex == 1,
+                  onTap: () => setState(() => _currentIndex = 1),
+                ),
+                const VerticalDivider(width: 1, color: AppColors.rule),
+                _NavTab(
+                  index: '03',
+                  label: 'STOK',
+                  selected: _currentIndex == 2,
+                  onTap: () => setState(() => _currentIndex = 2),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTab extends StatelessWidget {
+  final String index;
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _NavTab({
+    required this.index,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          color: selected ? AppColors.ink : AppColors.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(
+                index,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color:
+                      selected ? AppColors.signalRed : AppColors.inkSecondary,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.0,
+                  color: selected ? AppColors.surface : AppColors.ink,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
