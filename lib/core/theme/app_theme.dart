@@ -9,6 +9,7 @@ class AppColors {
   static const Color signalRed = Color(0xFFD92B2B);
   static const Color signalRedTint = Color(0xFFFDECEC);
   static const Color emerald = Color(0xFF15693B);
+  static const Color emeraldTint = Color(0xFFE8F5E9);
 }
 
 class AppTheme {
@@ -16,7 +17,7 @@ class AppTheme {
     FontFeature.tabularFigures(),
   ];
 
-  static TextStyle get sectionLabel => const TextStyle(
+  static const TextStyle sectionLabel = TextStyle(
         fontSize: 11,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.4,

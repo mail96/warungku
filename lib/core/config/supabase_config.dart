@@ -7,10 +7,10 @@ class SupabaseConfig {
 
   static const String anonKey = String.fromEnvironment(
     'SUPABASE_ANON_KEY',
-    defaultValue: 'sb_publishable_iDlRQQi05cUgE-9Y98bh5A_DSggtYfd"',
+    defaultValue: 'sb_publishable_iDlRQQi05cUgE-9Y98bh5A_DSggtYfd',
   );
 
   static bool get isConfigured =>
       !url.contains('llbyxbirjkljoambbawa') &&
-      anonKey != 'sb_publishable_iDlRQQi05cUgE-9Y98bh5A_DSggtYfd"';
+      anonKey != 'sb_publishable_iDlRQQi05cUgE-9Y98bh5A_DSggtYfd';
 }

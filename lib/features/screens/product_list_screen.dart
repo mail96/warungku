@@ -4,6 +4,7 @@ import 'package:warungku/features/products/repositories/product_repository.dart'
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../scanner/screens/barcode_scanner_screen.dart';
 import '../widgets/restock_dialog.dart';
 import 'product_form_screen.dart';
 
@@ -82,6 +83,18 @@ class _ProductListScreenState extends State<ProductListScreen> {
     }).toList();
   }
 
+  Future<void> _scanBarcodeToSearch() async {
+    final scanned = await BarcodeScannerScreen.scan(
+      context,
+      title: 'SCAN CARI STOK',
+      subtitle: 'Arahkan ke barcode kemasan untuk mencari stok barang.',
+    );
+    if (scanned != null && mounted) {
+      _searchController.text = scanned;
+      setState(() => _searchQuery = scanned);
+    }
+  }
+
   Future<void> _openForm({Product? product}) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
@@ -158,9 +171,13 @@ class _ProductListScreenState extends State<ProductListScreen> {
                           Text('TOTAL JENIS BARANG',
                               style: AppTheme.sectionLabel),
                           const SizedBox(height: 4),
-                          Text(
-                            '${_allProducts.length} SKU',
-                            style: AppTheme.numberLarge,
+                          FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              '${_allProducts.length} SKU',
+                              style: AppTheme.numberLarge,
+                            ),
                           ),
                         ],
                       ),
@@ -192,15 +209,21 @@ class _ProductListScreenState extends State<ProductListScreen> {
                                     ? AppColors.signalRed
                                     : AppColors.inkSecondary,
                               ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                             ),
                             const SizedBox(height: 4),
-                            Text(
-                              '$lowCount PERLU KULAKAN',
-                              style: AppTheme.numberLarge.copyWith(
-                                fontSize: 18,
-                                color: lowCount > 0
-                                    ? AppColors.signalRed
-                                    : AppColors.ink,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                '$lowCount PERLU KULAKAN',
+                                style: AppTheme.numberLarge.copyWith(
+                                  fontSize: 18,
+                                  color: lowCount > 0
+                                      ? AppColors.signalRed
+                                      : AppColors.ink,
+                                ),
                               ),
                             ),
                           ],
@@ -217,24 +240,47 @@ class _ProductListScreenState extends State<ProductListScreen> {
           // 2. Kolom Pencarian Cepat
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (val) => setState(() => _searchQuery = val.trim()),
-              decoration: InputDecoration(
-                hintText: 'Cari nama sembako atau barcode...',
-                prefixIcon:
-                    const Icon(Icons.search_sharp, color: AppColors.ink),
-                suffixIcon: _searchQuery.isNotEmpty
-                    ? IconButton(
-                        icon:
-                            const Icon(Icons.close_sharp, color: AppColors.ink),
-                        onPressed: () {
-                          _searchController.clear();
-                          setState(() => _searchQuery = '');
-                        },
-                      )
-                    : null,
-              ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchController,
+                    onChanged: (val) =>
+                        setState(() => _searchQuery = val.trim()),
+                    decoration: InputDecoration(
+                      hintText: 'Cari nama sembako atau barcode...',
+                      prefixIcon:
+                          const Icon(Icons.search_sharp, color: AppColors.ink),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.close_sharp,
+                                  color: AppColors.ink),
+                              onPressed: () {
+                                _searchController.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: _scanBarcodeToSearch,
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.paper,
+                      border: Border.all(color: AppColors.ink),
+                    ),
+                    child: const Icon(
+                      Icons.qr_code_scanner_sharp,
+                      color: AppColors.ink,
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
 
@@ -516,6 +562,16 @@ class _ProductEditorialRow extends StatelessWidget {
                           fontFeatures: AppTheme.tabularFigures,
                         ),
                       ),
+                      if (product.hasWholesale)
+                        Text(
+                          'Grosir: ${AppFormatters.rupiah(product.wholesalePrice!)}/${product.wholesaleUnit}',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.ink,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
                     ],
                   ),
                 ],
@@ -528,9 +584,10 @@ class _ProductEditorialRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
                 Text(
-                  '${product.stock} ${product.unit}',
+                  product.stockDisplay,
+                  textAlign: TextAlign.right,
                   style: TextStyle(
-                    fontSize: 18,
+                    fontSize: 15,
                     fontWeight: FontWeight.w800,
                     color: isLow ? AppColors.signalRed : AppColors.ink,
                     fontFeatures: AppTheme.tabularFigures,

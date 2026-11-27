@@ -12,6 +12,7 @@ class ReceiptDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final shortCode = receipt.transactionId.substring(0, 8).toUpperCase();
+    final isKasbon = receipt.isKasbon;
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
@@ -26,7 +27,7 @@ class ReceiptDialog extends StatelessWidget {
                 Container(
                   width: 8,
                   height: 8,
-                  color: AppColors.emerald,
+                  color: isKasbon ? AppColors.signalRed : AppColors.emerald,
                 ),
                 const SizedBox(width: 8),
                 Text(
@@ -36,9 +37,11 @@ class ReceiptDialog extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 8),
-            const Text(
-              'Pembayaran\nBerhasil.',
-              style: TextStyle(
+            Text(
+              isKasbon
+                  ? 'Kasbon\nTercatat.'
+                  : 'Pembayaran\nBerhasil.',
+              style: const TextStyle(
                 fontSize: 28,
                 height: 1.05,
                 fontWeight: FontWeight.w800,
@@ -54,37 +57,81 @@ class ReceiptDialog extends StatelessWidget {
               value: AppFormatters.rupiah(receipt.totalAmount),
             ),
             const SizedBox(height: 8),
-            _ReceiptRow(
-              label: 'Tunai Diterima',
-              value: AppFormatters.rupiah(receipt.paymentAmount),
-            ),
-            const SizedBox(height: 14),
-            const Divider(color: AppColors.rule),
-            const SizedBox(height: 14),
 
-            // Sorotan Kembalian agar kasir tidak salah hitung
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: AppColors.paper,
-                border: Border.all(color: AppColors.ink),
+            if (isKasbon) ...[
+              _ReceiptRow(
+                label: 'Nama Pelanggan',
+                value: receipt.customerName ?? 'Pelanggan',
               ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('KEMBALIAN', style: AppTheme.sectionLabel),
-                  Text(
-                    AppFormatters.rupiah(receipt.changeAmount),
-                    style: const TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w800,
-                      color: AppColors.emerald,
-                      fontFeatures: AppTheme.tabularFigures,
+              const SizedBox(height: 8),
+              _ReceiptRow(
+                label: 'Uang Muka / DP',
+                value: AppFormatters.rupiah(receipt.paymentAmount),
+              ),
+              const SizedBox(height: 14),
+              const Divider(color: AppColors.rule),
+              const SizedBox(height: 14),
+
+              // Sorotan Sisa Kasbon
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.signalRedTint,
+                  border: Border.all(color: AppColors.signalRed),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('SISA KASBON', style: AppTheme.sectionLabel),
+                    Text(
+                      AppFormatters.rupiah(
+                        receipt.remainingDebt ??
+                            (receipt.totalAmount - receipt.paymentAmount),
+                      ),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.signalRed,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ] else ...[
+              _ReceiptRow(
+                label: 'Tunai Diterima',
+                value: AppFormatters.rupiah(receipt.paymentAmount),
+              ),
+              const SizedBox(height: 14),
+              const Divider(color: AppColors.rule),
+              const SizedBox(height: 14),
+
+              // Sorotan Kembalian
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: AppColors.paper,
+                  border: Border.all(color: AppColors.ink),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text('KEMBALIAN', style: AppTheme.sectionLabel),
+                    Text(
+                      AppFormatters.rupiah(receipt.changeAmount),
+                      style: const TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.emerald,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             const SizedBox(height: 10),
             Text(
               'Laba kotor transaksi ini: +${AppFormatters.rupiah(receipt.totalProfit)}',

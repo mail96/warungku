@@ -4,16 +4,34 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../../products/models/product_model.dart';
 
 class CartItem {
-  final Product product;
+  Product product;
   int qty;
+  final bool isWholesale;
 
   CartItem({
     required this.product,
     required this.qty,
+    this.isWholesale = false,
   });
 
-  int get subtotal => product.sellPrice * qty;
-  int get estimatedProfit => product.unitProfit * qty;
+  String get cartKey => '${product.id}_${isWholesale ? 'ws' : 'base'}';
+
+  String get unitLabel =>
+      isWholesale ? (product.wholesaleUnit ?? 'dus') : product.unit;
+
+  int get unitPrice =>
+      isWholesale ? (product.wholesalePrice ?? product.sellPrice) : product.sellPrice;
+
+  int get subtotal => unitPrice * qty;
+
+  int get baseUnitsPerItem =>
+      isWholesale ? (product.wholesaleConversion ?? 1) : 1;
+
+  int get totalBaseUnitsDeducted => qty * baseUnitsPerItem;
+
+  int get baseBuyPriceTotal => totalBaseUnitsDeducted * product.buyPrice;
+
+  int get estimatedProfit => subtotal - baseBuyPriceTotal;
 }
 
 class CheckoutReceipt {
@@ -23,6 +41,9 @@ class CheckoutReceipt {
   final int paymentAmount;
   final int changeAmount;
   final int totalItems;
+  final bool isKasbon;
+  final String? customerName;
+  final int? remainingDebt;
 
   const CheckoutReceipt({
     required this.transactionId,
@@ -31,6 +52,9 @@ class CheckoutReceipt {
     required this.paymentAmount,
     required this.changeAmount,
     required this.totalItems,
+    this.isKasbon = false,
+    this.customerName,
+    this.remainingDebt,
   });
 }
 
@@ -56,50 +80,79 @@ class CartProvider extends ChangeNotifier {
   int get totalEstimatedProfit =>
       _items.values.fold(0, (sum, item) => sum + item.estimatedProfit);
 
-  int quantityOf(String productId) => _items[productId]?.qty ?? 0;
+  int quantityOf(String productId, {bool isWholesale = false}) {
+    final key = '${productId}_${isWholesale ? 'ws' : 'base'}';
+    return _items[key]?.qty ?? 0;
+  }
 
-  /// Menambahkan 1 unit produk ke keranjang (mengembalikan false jika stok mentok)
-  bool addProduct(Product product) {
-    if (product.stock <= 0) return false;
+  /// Menghitung total unit dasar (eceran) yang sedang ada di keranjang untuk suatu produk
+  int totalBaseUnitsInCart(String productId) {
+    var sum = 0;
+    for (final item in _items.values) {
+      if (item.product.id == productId) {
+        sum += item.totalBaseUnitsDeducted;
+      }
+    }
+    return sum;
+  }
 
-    final existing = _items[product.id];
+  /// Menambahkan produk ke keranjang (bisa eceran atau grosir)
+  bool addProduct(Product product, {bool isWholesale = false}) {
+    final neededBaseUnits =
+        isWholesale ? (product.wholesaleConversion ?? 1) : 1;
+    final currentUsed = totalBaseUnitsInCart(product.id);
+
+    if (currentUsed + neededBaseUnits > product.stock) {
+      return false; // Stok fisik tidak cukup
+    }
+
+    final key = '${product.id}_${isWholesale ? 'ws' : 'base'}';
+    final existing = _items[key];
     if (existing != null) {
-      if (existing.qty >= product.stock) return false;
       existing.qty += 1;
     } else {
-      _items[product.id] = CartItem(product: product, qty: 1);
+      _items[key] = CartItem(
+        product: product,
+        qty: 1,
+        isWholesale: isWholesale,
+      );
     }
 
     notifyListeners();
     return true;
   }
 
-  void decrementProduct(String productId) {
-    final existing = _items[productId];
+  void decrementItem(String cartKey) {
+    final existing = _items[cartKey];
     if (existing == null) return;
 
     if (existing.qty <= 1) {
-      _items.remove(productId);
+      _items.remove(cartKey);
     } else {
       existing.qty -= 1;
     }
     notifyListeners();
   }
 
-  void setQuantity(Product product, int newQty) {
-    if (newQty <= 0) {
-      _items.remove(product.id);
-      notifyListeners();
+  void decrementProduct(String productId) {
+    // Cari item eceran terlebih dahulu, atau item manapun yang cocok
+    final baseKey = '${productId}_base';
+    if (_items.containsKey(baseKey)) {
+      decrementItem(baseKey);
       return;
     }
-
-    final clampedQty = newQty > product.stock ? product.stock : newQty;
-    if (clampedQty <= 0) {
-      _items.remove(product.id);
-    } else {
-      _items[product.id] = CartItem(product: product, qty: clampedQty);
+    final wsKey = '${productId}_ws';
+    if (_items.containsKey(wsKey)) {
+      decrementItem(wsKey);
+      return;
     }
-    notifyListeners();
+    final key = _items.keys.firstWhere(
+      (k) => _items[k]?.product.id == productId,
+      orElse: () => '',
+    );
+    if (key.isNotEmpty) {
+      decrementItem(key);
+    }
   }
 
   void clearCart() {
@@ -115,19 +168,33 @@ class CartProvider extends ChangeNotifier {
     final toRemove = <String>[];
 
     for (final entry in _items.entries) {
-      final fresh = productMap[entry.key];
+      final fresh = productMap[entry.value.product.id];
       if (fresh == null || !fresh.isActive || fresh.stock <= 0) {
         toRemove.add(entry.key);
       } else {
-        final adjustedQty =
-            entry.value.qty > fresh.stock ? fresh.stock : entry.value.qty;
-        _items[entry.key] = CartItem(product: fresh, qty: adjustedQty);
+        entry.value.product = fresh;
       }
     }
 
     for (final id in toRemove) {
       _items.remove(id);
     }
+
+    // Pastikan tidak ada produk yang kuantitasnya melebihi stok fisik terbaru
+    final productIds = _items.values.map((i) => i.product.id).toSet();
+    for (final pId in productIds) {
+      final fresh = productMap[pId];
+      if (fresh == null) continue;
+      while (totalBaseUnitsInCart(pId) > fresh.stock && _items.isNotEmpty) {
+        final item = _items.values.firstWhere((i) => i.product.id == pId);
+        if (item.qty > 1) {
+          item.qty -= 1;
+        } else {
+          _items.remove(item.cartKey);
+        }
+      }
+    }
+
     notifyListeners();
   }
 
@@ -151,6 +218,7 @@ class CartProvider extends ChangeNotifier {
         .map((item) => {
               'product_id': item.product.id,
               'qty': item.qty,
+              'is_wholesale': item.isWholesale,
             })
         .toList();
 

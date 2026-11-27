@@ -8,7 +8,7 @@ import '../repositories/dashboard_repository.dart';
 import '../repositories/expense_repository.dart';
 import '../widgets/add_expense_dialog.dart';
 
-enum _LedgerTab { transactions, expenses }
+enum _LedgerTab { transactions, debtPayments, expenses }
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -221,10 +221,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ],
             ),
+            if (tx.isKasbon) ...[
+              const SizedBox(height: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                color: AppColors.signalRedTint,
+                child: Text(
+                  'TRANSAKSI KASBON • a.n. ${tx.customerName ?? 'Pelanggan'}',
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.signalRed,
+                  ),
+                ),
+              ),
+            ],
             const SizedBox(height: 10),
             const Divider(color: AppColors.ink),
             ConstrainedBox(
-              constraints: const BoxConstraints(maxHeight: 280),
+              constraints: const BoxConstraints(maxHeight: 250),
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: tx.items.length,
@@ -233,7 +248,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 itemBuilder: (_, index) {
                   final item = tx.items[index];
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 10),
+                    padding: const EdgeInsets.symmetric(vertical: 8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -290,7 +305,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Omzet Struk', style: TextStyle(fontSize: 13)),
+                const Text('Total Nilai Belanja', style: TextStyle(fontSize: 13)),
                 Text(
                   AppFormatters.rupiah(tx.totalAmount),
                   style: AppTheme.numberMedium,
@@ -301,23 +316,47 @@ class _DashboardScreenState extends State<DashboardScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Text('Total Modal (HPP)', style: TextStyle(fontSize: 13)),
+                const Text('Uang Kas Diterima (DP/Tunai)',
+                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                 Text(
-                  AppFormatters.rupiah(tx.totalCost),
+                  AppFormatters.rupiah(tx.cashCollected),
                   style: const TextStyle(
                     fontSize: 13,
-                    color: AppColors.inkSecondary,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.emerald,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
               ],
             ),
+            if (tx.unpaidDebt > 0) ...[
+              const SizedBox(height: 4),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  const Text('Sisa Masuk Bon (Belum Bayar)',
+                      style: TextStyle(
+                          fontSize: 13,
+                          color: AppColors.signalRed,
+                          fontWeight: FontWeight.w700)),
+                  Text(
+                    AppFormatters.rupiah(tx.unpaidDebt),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.signalRed,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 4),
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
-                  'Laba Kotor Struk',
+                  'Laba Kotor Penjualan',
                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                 ),
                 Text(
@@ -346,7 +385,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     return Scaffold(
       body: Column(
         children: [
-          // 1. Bilah Navigasi Tanggal Editorial
+          // 1. Bilah Navigasi Tanggal
           Container(
             color: AppColors.surface,
             height: 48,
@@ -450,6 +489,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
 
     final summary = _summary!;
     final isLoss = summary.isNetLoss;
+    final isDrawerNeg = summary.isDrawerNegative;
 
     return RefreshIndicator(
       color: AppColors.ink,
@@ -457,110 +497,222 @@ class _DashboardScreenState extends State<DashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.only(bottom: 88),
         children: [
-          // Kartu Sorotan Utama: Laba Bersih Harian
+          // === KARTU 1: UANG KAS FISIK DI LACI (REAL CASH) ===
           Container(
-            color: isLoss ? AppColors.signalRedTint : AppColors.surface,
-            padding: const EdgeInsets.all(20),
+            color: isDrawerNeg ? AppColors.signalRedTint : AppColors.surface,
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          width: 8,
-                          height: 8,
-                          color:
-                              isLoss ? AppColors.signalRed : AppColors.emerald,
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          isLoss ? 'RUGI BERSIH HARIAN' : 'LABA BERSIH HARIAN',
-                          style: AppTheme.sectionLabel.copyWith(
-                            color: isLoss
+                    Expanded(
+                      child: Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            color: isDrawerNeg
                                 ? AppColors.signalRed
-                                : AppColors.inkSecondary,
+                                : AppColors.emerald,
                           ),
-                        ),
-                      ],
-                    ),
-                    Text(
-                      '${summary.transactionCount} TRANSAKSI',
-                      style: AppTheme.sectionLabel.copyWith(
-                        fontFeatures: AppTheme.tabularFigures,
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'UANG KAS FISIK DI LACI HARI INI',
+                              style: AppTheme.sectionLabel.copyWith(
+                                color: isDrawerNeg
+                                    ? AppColors.signalRed
+                                    : AppColors.emerald,
+                                fontWeight: FontWeight.w800,
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
+                    const SizedBox(width: 8),
+                    const Icon(Icons.point_of_sale_sharp, size: 18),
                   ],
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  isLoss
-                      ? '-${AppFormatters.rupiah(summary.netProfit.abs())}'
-                      : AppFormatters.rupiah(summary.netProfit),
-                  style: TextStyle(
-                    fontSize: 34,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: -1.0,
-                    color: isLoss ? AppColors.signalRed : AppColors.emerald,
-                    fontFeatures: AppTheme.tabularFigures,
+                const SizedBox(height: 6),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    AppFormatters.rupiah(summary.netCashInDrawer),
+                    style: TextStyle(
+                      fontSize: 32,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -1.0,
+                      color: isDrawerNeg
+                          ? AppColors.signalRed
+                          : AppColors.emerald,
+                      fontFeatures: AppTheme.tabularFigures,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  'Rumus: Laba Kotor (${AppFormatters.rupiah(summary.totalGrossProfit)}) − Operasional (${AppFormatters.rupiah(summary.totalExpenses)})',
+                  'Uang Masuk (${AppFormatters.rupiah(summary.totalCashIn)}) − Biaya Operasional (${AppFormatters.rupiah(summary.totalExpenses)})',
                   style: const TextStyle(
                     fontSize: 12,
                     color: AppColors.inkSecondary,
                     fontFeatures: AppTheme.tabularFigures,
                   ),
                 ),
+                const SizedBox(height: 10),
+                const Divider(color: AppColors.rule),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Tunai Kasir',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.inkSecondary)),
+                          const SizedBox(height: 2),
+                          Text(
+                            AppFormatters.rupiah(summary.totalCashSales),
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const VerticalDivider(width: 1, color: AppColors.rule),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text('Cicilan Bon Masuk',
+                              style: TextStyle(
+                                  fontSize: 11,
+                                  color: AppColors.inkSecondary)),
+                          const SizedBox(height: 2),
+                          Text(
+                            '+${AppFormatters.rupiah(summary.totalDebtPaidToday)}',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.emerald,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+                if (summary.totalNewDebtToday > 0) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 10, vertical: 6),
+                    color: AppColors.paper,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.info_outline_sharp,
+                            size: 14, color: AppColors.signalRed),
+                        const SizedBox(width: 6),
+                        Expanded(
+                          child: Text(
+                            'Ada ${AppFormatters.rupiah(summary.totalNewDebtToday)} belanja bon belum dibayar (di luar laci).',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: AppColors.signalRed,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          const Divider(color: AppColors.ink, thickness: 1.5),
+
+          // === KARTU 2: KINERJA LABA BERSIH USAHA ===
+          Container(
+            color: AppColors.paper,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        isLoss ? 'RUGI BERSIH USAHA' : 'LABA BERSIH USAHA',
+                        style: AppTheme.sectionLabel.copyWith(
+                          color: isLoss
+                              ? AppColors.signalRed
+                              : AppColors.inkSecondary,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          isLoss
+                              ? '-${AppFormatters.rupiah(summary.netProfit.abs())}'
+                              : AppFormatters.rupiah(summary.netProfit),
+                          style: TextStyle(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w800,
+                            color:
+                                isLoss ? AppColors.signalRed : AppColors.ink,
+                            fontFeatures: AppTheme.tabularFigures,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Omzet: ${AppFormatters.rupiah(summary.totalOmzet)}',
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Modal HPP: ${AppFormatters.rupiah(summary.totalHpp)}',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        color: AppColors.inkSecondary,
+                        fontFeatures: AppTheme.tabularFigures,
+                      ),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           const Divider(color: AppColors.ink, thickness: 1),
 
-          // Grid 3 Kolom: Omzet | Modal (HPP) | Operasional
-          Container(
-            color: AppColors.surface,
-            child: IntrinsicHeight(
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _MetricCell(
-                      label: 'OMZET',
-                      value: AppFormatters.rupiah(summary.totalOmzet),
-                      valueColor: AppColors.ink,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1, color: AppColors.rule),
-                  Expanded(
-                    child: _MetricCell(
-                      label: 'MODAL (HPP)',
-                      value: AppFormatters.rupiah(summary.totalHpp),
-                      valueColor: AppColors.inkSecondary,
-                    ),
-                  ),
-                  const VerticalDivider(width: 1, color: AppColors.rule),
-                  Expanded(
-                    child: _MetricCell(
-                      label: 'BIAYA OPS',
-                      value: AppFormatters.rupiah(summary.totalExpenses),
-                      valueColor: summary.totalExpenses > 0
-                          ? AppColors.signalRed
-                          : AppColors.inkSecondary,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          const Divider(color: AppColors.ink, thickness: 1),
-
-          // Tab Pemilih Buku Kas: Penjualan vs Pengeluaran
+          // === TAB PEMILIH BUKU KAS: Penjualan | Pelunasan Bon | Pengeluaran ===
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
             child: Row(
               children: [
                 Expanded(
@@ -571,10 +723,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         setState(() => _activeTab = _LedgerTab.transactions),
                   ),
                 ),
-                const SizedBox(width: 8),
+                const SizedBox(width: 6),
                 Expanded(
                   child: _LedgerTabButton(
-                    label: 'PENGELUARAN (${summary.expenses.length})',
+                    label: 'PELUNASAN BON (${summary.debtPayments.length})',
+                    selected: _activeTab == _LedgerTab.debtPayments,
+                    onTap: () =>
+                        setState(() => _activeTab = _LedgerTab.debtPayments),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: _LedgerTabButton(
+                    label: 'BIAYA OPS (${summary.expenses.length})',
                     selected: _activeTab == _LedgerTab.expenses,
                     onTap: () =>
                         setState(() => _activeTab = _LedgerTab.expenses),
@@ -585,9 +746,11 @@ class _DashboardScreenState extends State<DashboardScreen> {
           ),
           const Divider(color: AppColors.ink, thickness: 1),
 
-          // Daftar Riwayat Berdasarkan Tab Aktif
+          // === DAFTAR RIWAYAT BERDASARKAN TAB AKTIF ===
           if (_activeTab == _LedgerTab.transactions)
             _buildTransactionList(summary.transactions)
+          else if (_activeTab == _LedgerTab.debtPayments)
+            _buildDebtPaymentList(summary.debtPayments)
           else
             _buildExpenseList(summary.expenses),
         ],
@@ -637,7 +800,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
         return InkWell(
           onTap: () => _showTransactionDetail(tx),
           child: Container(
-            color: AppColors.surface,
+            color: tx.isKasbon ? AppColors.signalRedTint : AppColors.surface,
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -669,31 +832,72 @@ class _DashboardScreenState extends State<DashboardScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        itemSummary.isEmpty
-                            ? '${tx.totalQty} item terjual'
-                            : itemSummary,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: AppColors.ink,
-                        ),
+                      Row(
+                        children: [
+                          if (tx.isKasbon)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              margin: const EdgeInsets.only(right: 6),
+                              color: AppColors.signalRed,
+                              child: Text(
+                                'BON: ${tx.customerName ?? 'PELANGGAN'}',
+                                style: const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.surface,
+                                ),
+                              ),
+                            )
+                          else
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 6, vertical: 2),
+                              margin: const EdgeInsets.only(right: 6),
+                              color: AppColors.emeraldTint,
+                              child: const Text(
+                                'TUNAI',
+                                style: TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppColors.emerald,
+                                ),
+                              ),
+                            ),
+                          Expanded(
+                            child: Text(
+                              itemSummary.isEmpty
+                                  ? '${tx.totalQty} item terjual'
+                                  : itemSummary,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.ink,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Modal: ${AppFormatters.rupiah(tx.totalCost)} • Ketuk untuk rincian',
-                        style: const TextStyle(
+                        tx.isKasbon
+                            ? 'Kas masuk: ${AppFormatters.rupiah(tx.cashCollected)} • Sisa bon: ${AppFormatters.rupiah(tx.unpaidDebt)}'
+                            : 'Kas masuk laci: ${AppFormatters.rupiah(tx.cashCollected)}',
+                        style: TextStyle(
                           fontSize: 11,
-                          color: AppColors.inkSecondary,
+                          fontWeight: FontWeight.w600,
+                          color: tx.isKasbon
+                              ? AppColors.signalRed
+                              : AppColors.inkSecondary,
                           fontFeatures: AppTheme.tabularFigures,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
@@ -715,6 +919,102 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ],
             ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildDebtPaymentList(List<DailyDebtPayment> payments) {
+    if (payments.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.symmetric(horizontal: 24, vertical: 36),
+        child: Column(
+          children: [
+            Text(
+              'TIDAK ADA PELUNASAN BON',
+              style: TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            SizedBox(height: 6),
+            Text(
+              'Pembayaran kasbon / cicilan dari pelanggan pada tanggal ini akan otomatis tercatat sebagai uang kas masuk di sini.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                color: AppColors.inkSecondary,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      itemCount: payments.length,
+      separatorBuilder: (_, __) => const Divider(color: AppColors.rule),
+      itemBuilder: (context, index) {
+        final p = payments[index];
+        final timeStr = DateFormat('HH:mm', 'id_ID').format(p.createdAt);
+
+        return Container(
+          color: AppColors.surface,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 50,
+                child: Text(
+                  timeStr,
+                  style: AppTheme.numberMedium.copyWith(
+                    fontSize: 13,
+                    color: AppColors.inkSecondary,
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Pelunasan dari ${p.customerName}',
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Bon: ${p.debtDescription}' +
+                          (p.notes != null && p.notes!.isNotEmpty
+                              ? ' (${p.notes})'
+                              : ''),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: AppColors.inkSecondary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                '+${AppFormatters.rupiah(p.amount)}',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                  color: AppColors.emerald,
+                  fontFeatures: AppTheme.tabularFigures,
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -798,53 +1098,14 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 onPressed: () => _confirmDeleteExpense(exp),
                 icon: const Icon(
                   Icons.delete_outline_sharp,
-                  size: 20,
                   color: AppColors.inkSecondary,
+                  size: 20,
                 ),
               ),
             ],
           ),
         );
       },
-    );
-  }
-}
-
-class _MetricCell extends StatelessWidget {
-  final String label;
-  final String value;
-  final Color valueColor;
-
-  const _MetricCell({
-    required this.label,
-    required this.value,
-    required this.valueColor,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: AppTheme.sectionLabel),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              value,
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.w800,
-                color: valueColor,
-                fontFeatures: AppTheme.tabularFigures,
-              ),
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -865,20 +1126,22 @@ class _LedgerTabButton extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        height: 44,
+        height: 38,
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? AppColors.ink : AppColors.surface,
           border: Border.all(color: AppColors.ink),
         ),
+        padding: const EdgeInsets.symmetric(horizontal: 6),
         child: Text(
           label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: 11,
+            fontSize: 10,
             fontWeight: FontWeight.w800,
-            letterSpacing: 0.6,
+            letterSpacing: 0.4,
             color: selected ? AppColors.surface : AppColors.ink,
-            fontFeatures: AppTheme.tabularFigures,
           ),
         ),
       ),

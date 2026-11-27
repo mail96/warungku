@@ -32,9 +32,12 @@ class _RestockDialogState extends State<RestockDialog> {
   late final TextEditingController _buyPriceController;
   late final TextEditingController _sellPriceController;
 
+  bool _isWholesaleMode = false;
+
   @override
   void initState() {
     super.initState();
+    // Default mode: jika punya grosir, tetap mulai dengan default satuan dasar
     _buyPriceController = TextEditingController(
       text: widget.product.buyPrice.toString(),
     );
@@ -51,9 +54,45 @@ class _RestockDialogState extends State<RestockDialog> {
     super.dispose();
   }
 
-  int get _addedQty => int.tryParse(_qtyController.text) ?? 0;
-  int get _buyPrice => int.tryParse(_buyPriceController.text) ?? 0;
-  int get _sellPrice => int.tryParse(_sellPriceController.text) ?? 0;
+  int get _inputQty => int.tryParse(_qtyController.text) ?? 0;
+  int get _inputBuyPrice => int.tryParse(_buyPriceController.text) ?? 0;
+  int get _inputSellPrice => int.tryParse(_sellPriceController.text) ?? 0;
+
+  int get _effectiveAddedQty {
+    if (_isWholesaleMode && widget.product.hasWholesale) {
+      return _inputQty * (widget.product.wholesaleConversion ?? 1);
+    }
+    return _inputQty;
+  }
+
+  int get _effectiveBuyPricePerUnit {
+    if (_isWholesaleMode && widget.product.hasWholesale) {
+      final conv = widget.product.wholesaleConversion ?? 1;
+      return conv > 0 ? (_inputBuyPrice ~/ conv) : _inputBuyPrice;
+    }
+    return _inputBuyPrice;
+  }
+
+  void _toggleWholesaleMode(bool wholesale) {
+    if (_isWholesaleMode == wholesale) return;
+
+    setState(() {
+      _isWholesaleMode = wholesale;
+      if (wholesale && widget.product.hasWholesale) {
+        _qtyController.text = '2';
+        final defaultWholesaleCost =
+            widget.product.buyPrice * (widget.product.wholesaleConversion ?? 1);
+        _buyPriceController.text = defaultWholesaleCost.toString();
+        _sellPriceController.text =
+            (widget.product.wholesalePrice ?? widget.product.sellPrice)
+                .toString();
+      } else {
+        _qtyController.text = '10';
+        _buyPriceController.text = widget.product.buyPrice.toString();
+        _sellPriceController.text = widget.product.sellPrice.toString();
+      }
+    });
+  }
 
   void _setQuickQty(int value) {
     setState(() {
@@ -66,10 +105,12 @@ class _RestockDialogState extends State<RestockDialog> {
 
     Navigator.of(context).pop(
       RestockResult(
-        addedQty: _addedQty,
-        newBuyPrice: _buyPrice,
-        newSellPrice:
-            _sellPrice != widget.product.sellPrice ? _sellPrice : null,
+        addedQty: _effectiveAddedQty,
+        newBuyPrice: _effectiveBuyPricePerUnit,
+        newSellPrice: !_isWholesaleMode &&
+                _inputSellPrice != widget.product.sellPrice
+            ? _inputSellPrice
+            : null,
       ),
     );
   }
@@ -77,8 +118,11 @@ class _RestockDialogState extends State<RestockDialog> {
   @override
   Widget build(BuildContext context) {
     final p = widget.product;
-    final projectedStock = p.stock + _addedQty;
-    final totalPurchaseCost = _addedQty * _buyPrice;
+    final projectedStock = p.stock + _effectiveAddedQty;
+    final totalPurchaseCost = _inputQty * _inputBuyPrice;
+    final activeUnit = _isWholesaleMode && p.hasWholesale
+        ? p.wholesaleUnit!.toUpperCase()
+        : p.unit.toUpperCase();
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
@@ -98,7 +142,8 @@ class _RestockDialogState extends State<RestockDialog> {
                     color: AppColors.signalRed,
                   ),
                   const SizedBox(width: 8),
-                  Text('KULAKAN / TAMBAH STOK', style: AppTheme.sectionLabel),
+                  const Text('KULAKAN / TAMBAH STOK',
+                      style: AppTheme.sectionLabel),
                 ],
               ),
               const SizedBox(height: 8),
@@ -112,7 +157,7 @@ class _RestockDialogState extends State<RestockDialog> {
               ),
               const SizedBox(height: 4),
               Text(
-                'Sisa stok saat ini: ${p.stock} ${p.unit} (Batas min: ${p.minStock})',
+                'Sisa stok saat ini: ${p.stockDisplay} (Min: ${p.minStock})',
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w600,
@@ -122,18 +167,86 @@ class _RestockDialogState extends State<RestockDialog> {
                   fontFeatures: AppTheme.tabularFigures,
                 ),
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 14),
+
+              // Pilihan Kulakan Satuan Eceran vs Grosir (jika produk punya konfigurasi grosir)
+              if (p.hasWholesale) ...[
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _toggleWholesaleMode(false),
+                        child: Container(
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: !_isWholesaleMode
+                                ? AppColors.ink
+                                : AppColors.surface,
+                            border: Border.all(color: AppColors.ink),
+                          ),
+                          child: Text(
+                            'ECERAN (${p.unit.toUpperCase()})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: !_isWholesaleMode
+                                  ? AppColors.surface
+                                  : AppColors.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _toggleWholesaleMode(true),
+                        child: Container(
+                          height: 38,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _isWholesaleMode
+                                ? AppColors.ink
+                                : AppColors.surface,
+                            border: Border.all(color: AppColors.ink),
+                          ),
+                          child: Text(
+                            'GROSIR (${p.wholesaleUnit!.toUpperCase()})',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: _isWholesaleMode
+                                  ? AppColors.surface
+                                  : AppColors.ink,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+              ],
+
               const Divider(color: AppColors.ink),
-              const SizedBox(height: 16),
-              Text('JUMLAH MASUK (${p.unit.toUpperCase()})',
+              const SizedBox(height: 14),
+
+              Text('JUMLAH MASUK ($activeUnit)',
                   style: AppTheme.sectionLabel),
               const SizedBox(height: 8),
               Row(
-                children: [5, 10, 20, 50].map((preset) {
-                  final active = _addedQty == preset;
+                children: (_isWholesaleMode
+                        ? [1, 2, 5, 10]
+                        : [5, 10, 20, 50])
+                    .map((preset) {
+                  final active = _inputQty == preset;
                   return Expanded(
                     child: Padding(
-                      padding: EdgeInsets.only(right: preset == 50 ? 0 : 6),
+                      padding: EdgeInsets.only(
+                          right: preset == (_isWholesaleMode ? 10 : 50)
+                              ? 0
+                              : 6),
                       child: InkWell(
                         onTap: () => _setQuickQty(preset),
                         child: Container(
@@ -165,6 +278,9 @@ class _RestockDialogState extends State<RestockDialog> {
                 inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 style: AppTheme.numberMedium,
                 onChanged: (_) => setState(() {}),
+                decoration: InputDecoration(
+                  suffixText: activeUnit,
+                ),
                 validator: (val) {
                   final parsed = int.tryParse(val ?? '');
                   if (parsed == null || parsed <= 0) {
@@ -174,64 +290,26 @@ class _RestockDialogState extends State<RestockDialog> {
                 },
               ),
               const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('MODAL / ${p.unit.toUpperCase()}',
-                            style: AppTheme.sectionLabel),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _buyPriceController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly
-                          ],
-                          style: AppTheme.numberMedium,
-                          decoration: const InputDecoration(prefixText: 'Rp '),
-                          onChanged: (_) => setState(() {}),
-                          validator: (val) {
-                            if (int.tryParse(val ?? '') == null) {
-                              return 'Wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('JUAL / ${p.unit.toUpperCase()}',
-                            style: AppTheme.sectionLabel),
-                        const SizedBox(height: 6),
-                        TextFormField(
-                          controller: _sellPriceController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly
-                          ],
-                          style: AppTheme.numberMedium,
-                          decoration: const InputDecoration(prefixText: 'Rp '),
-                          onChanged: (_) => setState(() {}),
-                          validator: (val) {
-                            if (int.tryParse(val ?? '') == null) {
-                              return 'Wajib diisi';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+
+              Text('HARGA MODAL KULAKAN / $activeUnit',
+                  style: AppTheme.sectionLabel),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _buyPriceController,
+                keyboardType: TextInputType.number,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                style: AppTheme.numberMedium,
+                decoration: const InputDecoration(prefixText: 'Rp '),
+                onChanged: (_) => setState(() {}),
+                validator: (val) {
+                  if (int.tryParse(val ?? '') == null) {
+                    return 'Wajib diisi';
+                  }
+                  return null;
+                },
               ),
               const SizedBox(height: 16),
+
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -240,6 +318,38 @@ class _RestockDialogState extends State<RestockDialog> {
                 ),
                 child: Column(
                   children: [
+                    if (_isWholesaleMode && p.hasWholesale) ...[
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Konversi ke Satuan Dasar',
+                              style: TextStyle(fontSize: 12)),
+                          Text(
+                            '+$_effectiveAddedQty ${p.unit}',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.emerald,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Text('Modal Satuan Eceran',
+                              style: TextStyle(fontSize: 12)),
+                          Text(
+                            AppFormatters.rupiah(_effectiveBuyPricePerUnit),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.inkSecondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const Divider(color: AppColors.rule, height: 12),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [

@@ -20,6 +20,23 @@ class ProductRepository {
         .toList();
   }
 
+  /// Mencari produk aktif berdasarkan kode barcode (baik barcode eceran maupun barcode dus).
+  /// Mengembalikan `null` jika barcode belum pernah didaftarkan.
+  Future<Product?> findProductByBarcode(String barcode) async {
+    final clean = barcode.trim();
+    if (clean.isEmpty) return null;
+
+    final data = await _client
+        .from('products')
+        .select()
+        .eq('is_active', true)
+        .or('barcode.eq.$clean,wholesale_barcode.eq.$clean')
+        .maybeSingle();
+
+    if (data == null) return null;
+    return Product.fromJson(data);
+  }
+
   Future<Product> createProduct({
     required String name,
     String? barcode,
@@ -28,6 +45,10 @@ class ProductRepository {
     required int sellPrice,
     required int stock,
     required int minStock,
+    String? wholesaleUnit,
+    int? wholesaleConversion,
+    int? wholesalePrice,
+    String? wholesaleBarcode,
   }) async {
     final payload = {
       'name': name.trim(),
@@ -38,6 +59,16 @@ class ProductRepository {
       'sell_price': sellPrice,
       'stock': stock,
       'min_stock': minStock,
+      'wholesale_unit':
+          (wholesaleUnit == null || wholesaleUnit.trim().isEmpty)
+              ? null
+              : wholesaleUnit.trim(),
+      'wholesale_conversion': wholesaleConversion,
+      'wholesale_price': wholesalePrice,
+      'wholesale_barcode':
+          (wholesaleBarcode == null || wholesaleBarcode.trim().isEmpty)
+              ? null
+              : wholesaleBarcode.trim(),
     };
 
     final inserted =

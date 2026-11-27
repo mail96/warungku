@@ -4,6 +4,7 @@ import 'package:warungku/features/screens/product_list_screen.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../dashboard/screens/dashboard_screen.dart';
+import '../debts/screens/debts_screen.dart';
 import '../pos/screens/pos_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -18,7 +19,12 @@ class _HomeShellState extends State<HomeShell> {
   int _currentIndex = 0;
   int _dataSyncVersion = 0;
 
-  static const _titles = ['BERANDA LABA', 'KASIR CEPAT', 'STOK SEMBAKO'];
+  static const _titles = [
+    'BERANDA LABA',
+    'KASIR CEPAT',
+    'STOK SEMBAKO',
+    'BUKU KASBON',
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -33,6 +39,9 @@ class _HomeShellState extends State<HomeShell> {
       ),
       ProductListScreen(
         key: ValueKey('inventory_$_dataSyncVersion'),
+      ),
+      DebtsScreen(
+        key: ValueKey('debts_$_dataSyncVersion'),
       ),
     ];
 
@@ -95,6 +104,13 @@ class _HomeShellState extends State<HomeShell> {
                   selected: _currentIndex == 2,
                   onTap: () => setState(() => _currentIndex = 2),
                 ),
+                const VerticalDivider(width: 1, color: AppColors.rule),
+                _NavTab(
+                  index: '04',
+                  label: 'KASBON',
+                  selected: _currentIndex == 3,
+                  onTap: () => setState(() => _currentIndex = 3),
+                ),
               ],
             ),
           ),
@@ -124,7 +140,7 @@ class _NavTab extends StatelessWidget {
         onTap: onTap,
         child: Container(
           color: selected ? AppColors.ink : AppColors.surface,
-          padding: const EdgeInsets.symmetric(horizontal: 12),
+          padding: const EdgeInsets.symmetric(horizontal: 4),
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -143,9 +159,9 @@ class _NavTab extends StatelessWidget {
               Text(
                 label,
                 style: TextStyle(
-                  fontSize: 12,
+                  fontSize: 11,
                   fontWeight: FontWeight.w800,
-                  letterSpacing: 1.0,
+                  letterSpacing: 0.8,
                   color: selected ? AppColors.surface : AppColors.ink,
                 ),
               ),

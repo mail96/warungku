@@ -5,6 +5,8 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
 import '../../products/models/product_model.dart';
 import '../../products/repositories/product_repository.dart';
+import '../../scanner/screens/barcode_scanner_screen.dart';
+import '../../screens/product_form_screen.dart';
 import '../providers/cart_provider.dart';
 import '../widgets/checkout_bottom_sheet.dart';
 import '../widgets/receipt_dialog.dart';
@@ -87,13 +89,26 @@ class _PosBodyState extends State<_PosBody> {
     }).toList();
   }
 
-  void _handleAddProduct(CartProvider cart, Product product) {
+  void _handleAddProduct(CartProvider cart, Product product,
+      {bool isWholesale = false}) {
     if (product.stock <= 0) {
       _showToast('Stok "${product.name}" sedang habis.');
       return;
     }
 
-    final added = cart.addProduct(product);
+    final unitLabel =
+        isWholesale ? (product.wholesaleUnit ?? 'dus') : product.unit;
+    final needed = isWholesale ? (product.wholesaleConversion ?? 1) : 1;
+    final currentUsed = cart.totalBaseUnitsInCart(product.id);
+    final remaining = product.stock - currentUsed;
+
+    if (remaining < needed) {
+      _showToast(
+          'Stok "${product.name}" tidak cukup untuk menambah 1 $unitLabel (sisa $remaining ${product.unit}).');
+      return;
+    }
+
+    final added = cart.addProduct(product, isWholesale: isWholesale);
     if (!added) {
       _showToast(
           'Maksimal stok "${product.name}" (${product.stock} ${product.unit}).');
@@ -109,6 +124,66 @@ class _PosBodyState extends State<_PosBody> {
           duration: const Duration(seconds: 2),
         ),
       );
+  }
+
+  Future<void> _openBarcodeScanner(CartProvider cart) async {
+    final scanned = await BarcodeScannerScreen.scan(
+      context,
+      title: 'SCAN BARCODE KASIR',
+      subtitle:
+          'Arahkan ke barcode kemasan barang untuk langsung dimasukkan ke keranjang kasir.',
+    );
+
+    if (scanned == null || !mounted) return;
+
+    final found = _products.where((p) =>
+        (p.barcode != null && p.barcode!.trim() == scanned.trim()) ||
+        (p.wholesaleBarcode != null &&
+            p.wholesaleBarcode!.trim() == scanned.trim()));
+
+    if (found.isNotEmpty) {
+      final product = found.first;
+      final isWholesaleScan = product.wholesaleBarcode != null &&
+          product.wholesaleBarcode!.trim() == scanned.trim();
+
+      _handleAddProduct(cart, product, isWholesale: isWholesaleScan);
+      final unitName =
+          isWholesaleScan ? (product.wholesaleUnit ?? 'dus') : product.unit;
+      _showToast('Produk ditambahkan: "${product.name}" (1 $unitName)');
+    } else {
+      // Barcode belum terdaftar di katalog
+      final registerNow = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Barcode Belum Terdaftar'),
+          content: Text(
+            'Barcode "$scanned" belum terdaftar di katalog sembako. Daftarkan produk ini sekarang?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('BATAL'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('DAFTARKAN BARU'),
+            ),
+          ],
+        ),
+      );
+
+      if (registerNow == true && mounted) {
+        await Navigator.of(context).push(
+          MaterialPageRoute(
+            builder: (_) => ProductFormScreen(
+              repository: _productRepo,
+              initialBarcode: scanned,
+            ),
+          ),
+        );
+        await _loadCatalog();
+      }
+    }
   }
 
   Future<void> _openCheckout(CartProvider cart) async {
@@ -217,7 +292,7 @@ class _PosBodyState extends State<_PosBody> {
                                           ),
                                         ),
                                         Text(
-                                          '${AppFormatters.rupiah(item.product.sellPrice)} x ${item.qty} ${item.product.unit}',
+                                          '${AppFormatters.rupiah(item.unitPrice)} x ${item.qty} ${item.unitLabel}',
                                           style: const TextStyle(
                                             fontSize: 12,
                                             color: AppColors.inkSecondary,
@@ -235,11 +310,16 @@ class _PosBodyState extends State<_PosBody> {
                                   const SizedBox(width: 10),
                                   _QtyStepper(
                                     qty: item.qty,
-                                    maxStock: item.product.stock,
-                                    onDecrement: () => activeCart
-                                        .decrementProduct(item.product.id),
+                                    canIncrement:
+                                        (activeCart.totalBaseUnitsInCart(
+                                                    item.product.id) +
+                                                item.baseUnitsPerItem) <=
+                                            item.product.stock,
+                                    onDecrement: () =>
+                                        activeCart.decrementItem(item.cartKey),
                                     onIncrement: () => _handleAddProduct(
-                                        activeCart, item.product),
+                                        activeCart, item.product,
+                                        isWholesale: item.isWholesale),
                                   ),
                                 ],
                               ),
@@ -305,6 +385,22 @@ class _PosBodyState extends State<_PosBody> {
                               },
                             )
                           : null,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                InkWell(
+                  onTap: () => _openBarcodeScanner(cart),
+                  child: Container(
+                    width: 48,
+                    height: 48,
+                    decoration: BoxDecoration(
+                      color: AppColors.ink,
+                      border: Border.all(color: AppColors.ink),
+                    ),
+                    child: const Icon(
+                      Icons.qr_code_scanner_sharp,
+                      color: AppColors.surface,
                     ),
                   ),
                 ),
@@ -499,23 +595,41 @@ class _PosBodyState extends State<_PosBody> {
                               ),
                             ),
                             const SizedBox(width: 10),
-                            Text(
-                              isOut ? 'STOK HABIS' : 'Sisa: ${product.stock}',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: product.isLowStock
-                                    ? AppColors.signalRed
-                                    : AppColors.inkSecondary,
-                                fontFeatures: AppTheme.tabularFigures,
+                            Expanded(
+                              child: Text(
+                                isOut
+                                    ? 'STOK HABIS'
+                                    : 'Sisa: ${product.stockDisplay}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: product.isLowStock
+                                      ? AppColors.signalRed
+                                      : AppColors.inkSecondary,
+                                  fontFeatures: AppTheme.tabularFigures,
+                                ),
                               ),
                             ),
                           ],
                         ),
+                        if (product.hasWholesale) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Grosir: ${AppFormatters.rupiah(product.wholesalePrice!)} / ${product.wholesaleUnit} (isi ${product.wholesaleConversion})',
+                            style: const TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.emerald,
+                              fontFeatures: AppTheme.tabularFigures,
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 8),
                   if (isOut)
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -533,6 +647,54 @@ class _PosBodyState extends State<_PosBody> {
                           color: AppColors.signalRed,
                         ),
                       ),
+                    )
+                  else if (product.hasWholesale)
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        InkWell(
+                          onTap: () => _handleAddProduct(cart, product,
+                              isWholesale: false),
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.surface,
+                              border: Border.all(color: AppColors.ink),
+                            ),
+                            child: Text(
+                              '+${product.unit.toUpperCase()}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        InkWell(
+                          onTap: () => _handleAddProduct(cart, product,
+                              isWholesale: true),
+                          child: Container(
+                            height: 38,
+                            padding: const EdgeInsets.symmetric(horizontal: 8),
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: AppColors.ink,
+                              border: Border.all(color: AppColors.ink),
+                            ),
+                            child: Text(
+                              '+${product.wholesaleUnit!.toUpperCase()}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: AppColors.surface,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     )
                   else if (inCartQty == 0)
                     Container(
@@ -555,7 +717,9 @@ class _PosBodyState extends State<_PosBody> {
                   else
                     _QtyStepper(
                       qty: inCartQty,
-                      maxStock: product.stock,
+                      canIncrement:
+                          (cart.totalBaseUnitsInCart(product.id) + 1) <=
+                              product.stock,
                       onDecrement: () => cart.decrementProduct(product.id),
                       onIncrement: () => _handleAddProduct(cart, product),
                     ),
@@ -571,20 +735,23 @@ class _PosBodyState extends State<_PosBody> {
 
 class _QtyStepper extends StatelessWidget {
   final int qty;
-  final int maxStock;
+  final int? maxStock;
+  final bool? canIncrement;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
 
   const _QtyStepper({
     required this.qty,
-    required this.maxStock,
+    this.maxStock,
+    this.canIncrement,
     required this.onDecrement,
     required this.onIncrement,
   });
 
   @override
   Widget build(BuildContext context) {
-    final canIncrement = qty < maxStock;
+    final allowIncrement =
+        canIncrement ?? (maxStock != null ? qty < maxStock! : true);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
@@ -624,21 +791,21 @@ class _QtyStepper extends StatelessWidget {
           ),
         ),
         InkWell(
-          onTap: canIncrement ? onIncrement : null,
+          onTap: allowIncrement ? onIncrement : null,
           child: Container(
             width: 44,
             height: 44,
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: canIncrement ? AppColors.surface : AppColors.paper,
+              color: allowIncrement ? AppColors.surface : AppColors.paper,
               border: Border.all(
-                color: canIncrement ? AppColors.ink : AppColors.rule,
+                color: allowIncrement ? AppColors.ink : AppColors.rule,
               ),
             ),
             child: Icon(
               Icons.add_sharp,
               size: 18,
-              color: canIncrement ? AppColors.ink : AppColors.rule,
+              color: allowIncrement ? AppColors.ink : AppColors.rule,
             ),
           ),
         ),
