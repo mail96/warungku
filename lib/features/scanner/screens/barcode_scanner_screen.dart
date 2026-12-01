@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -67,6 +68,18 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
   }
 
   Future<void> _checkAndRequestPermission() async {
+    // Di Web, izin kamera ditangani langsung oleh browser melalui MobileScanner.
+    if (kIsWeb) {
+      _initController();
+      if (!mounted) return;
+      setState(() {
+        _hasPermission = true;
+        _isCheckingPermission = false;
+        _isPermanentlyDenied = false;
+      });
+      return;
+    }
+
     setState(() {
       _isCheckingPermission = true;
     });
@@ -218,7 +231,9 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                     ),
                     const SizedBox(height: 12),
                     Text(
-                      'Gagal membuka kamera: ${error.errorCode.name}',
+                      kIsWeb
+                          ? 'Kamera tidak tersedia atau izin ditolak.\nAnda tetap dapat menggunakan pencarian manual di tab KASIR & STOK.'
+                          : 'Gagal membuka kamera: ${error.errorCode.name}',
                       textAlign: TextAlign.center,
                       style: const TextStyle(
                         color: AppColors.surface,
@@ -226,17 +241,32 @@ class _BarcodeScannerScreenState extends State<BarcodeScannerScreen>
                       ),
                     ),
                     const SizedBox(height: 16),
-                    OutlinedButton(
-                      style: OutlinedButton.styleFrom(
-                        foregroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.surface),
-                      ),
-                      onPressed: () {
-                        _controller?.dispose();
-                        _controller = null;
-                        _checkAndRequestPermission();
-                      },
-                      child: const Text('COBA LAGI'),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 8,
+                      alignment: WrapAlignment.center,
+                      children: [
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.surface,
+                            side: const BorderSide(color: AppColors.surface),
+                          ),
+                          onPressed: () => Navigator.of(context).pop(),
+                          child: const Text('KEMBALI'),
+                        ),
+                        OutlinedButton(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.surface,
+                            side: const BorderSide(color: AppColors.surface),
+                          ),
+                          onPressed: () {
+                            _controller?.dispose();
+                            _controller = null;
+                            _checkAndRequestPermission();
+                          },
+                          child: const Text('COBA LAGI'),
+                        ),
+                      ],
                     ),
                   ],
                 ),

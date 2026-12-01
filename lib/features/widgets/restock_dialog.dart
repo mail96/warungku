@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'Package:warungku/features/products/models/product_model.dart';
+import 'package:warungku/features/products/models/product_model.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
@@ -107,10 +107,10 @@ class _RestockDialogState extends State<RestockDialog> {
       RestockResult(
         addedQty: _effectiveAddedQty,
         newBuyPrice: _effectiveBuyPricePerUnit,
-        newSellPrice: !_isWholesaleMode &&
-                _inputSellPrice != widget.product.sellPrice
-            ? _inputSellPrice
-            : null,
+        newSellPrice:
+            !_isWholesaleMode && _inputSellPrice != widget.product.sellPrice
+                ? _inputSellPrice
+                : null,
       ),
     );
   }
@@ -232,21 +232,17 @@ class _RestockDialogState extends State<RestockDialog> {
               const Divider(color: AppColors.ink),
               const SizedBox(height: 14),
 
-              Text('JUMLAH MASUK ($activeUnit)',
-                  style: AppTheme.sectionLabel),
+              Text('JUMLAH MASUK ($activeUnit)', style: AppTheme.sectionLabel),
               const SizedBox(height: 8),
               Row(
-                children: (_isWholesaleMode
-                        ? [1, 2, 5, 10]
-                        : [5, 10, 20, 50])
+                children: (_isWholesaleMode ? [1, 2, 5, 10] : [5, 10, 20, 50])
                     .map((preset) {
                   final active = _inputQty == preset;
                   return Expanded(
                     child: Padding(
                       padding: EdgeInsets.only(
-                          right: preset == (_isWholesaleMode ? 10 : 50)
-                              ? 0
-                              : 6),
+                          right:
+                              preset == (_isWholesaleMode ? 10 : 50) ? 0 : 6),
                       child: InkWell(
                         onTap: () => _setQuickQty(preset),
                         child: Container(

@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_links.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -98,6 +100,19 @@ class _LoginScreenState extends State<LoginScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(14),
+                        child: Image.asset(
+                          'assets/logo_warung.jpg',
+                          width: 64,
+                          height: 64,
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
                     Row(
                       children: [
                         Container(
@@ -214,6 +229,25 @@ class _LoginScreenState extends State<LoginScreen> {
                             : 'SUDAH PUNYA AKUN? MASUK',
                       ),
                     ),
+                    if (kIsWeb) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton.icon(
+                        onPressed: _isLoading
+                            ? null
+                            : () async {
+                                final opened =
+                                    await AppLinks.openLatestApkRelease();
+                                if (!opened && mounted) {
+                                  _showMessage(
+                                    'Gagal membuka tautan unduhan APK.',
+                                    isError: true,
+                                  );
+                                }
+                              },
+                        icon: const Icon(Icons.download_sharp, size: 18),
+                        label: const Text('UNDUH APLIKASI ANDROID (.APK)'),
+                      ),
+                    ],
                   ],
                 ),
               ),

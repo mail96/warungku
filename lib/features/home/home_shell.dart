@@ -1,8 +1,10 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:warungku/features/screens/product_list_screen.dart';
 
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/app_links.dart';
 import '../dashboard/screens/dashboard_screen.dart';
 import '../debts/screens/debts_screen.dart';
 import '../pos/screens/pos_screen.dart';
@@ -49,16 +51,26 @@ class _HomeShellState extends State<HomeShell> {
       appBar: AppBar(
         title: Row(
           children: [
-            Container(
-              width: 10,
-              height: 10,
-              color: AppColors.signalRed,
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Image.asset(
+                'assets/logo_warung.jpg',
+                width: 28,
+                height: 28,
+                fit: BoxFit.cover,
+              ),
             ),
             const SizedBox(width: 10),
             Text(_titles[_currentIndex]),
           ],
         ),
         actions: [
+          if (kIsWeb)
+            IconButton(
+              tooltip: 'Unduh Aplikasi Android',
+              icon: const Icon(Icons.download_sharp, color: AppColors.ink),
+              onPressed: AppLinks.openLatestApkRelease,
+            ),
           IconButton(
             tooltip: 'Keluar Akun',
             icon: const Icon(Icons.logout_sharp, color: AppColors.ink),
