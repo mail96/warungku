@@ -333,11 +333,11 @@ class _PosBodyState extends State<_PosBody> {
                                   const SizedBox(width: 10),
                                   _QtyStepper(
                                     qty: item.qty,
-                                    canIncrement:
-                                        (activeCart.totalBaseUnitsInCart(
-                                                    item.product.id) +
-                                                item.baseUnitsPerItem) <=
-                                            item.product.stock,
+                                    maxStock: (item.product.stock -
+                                            activeCart.totalBaseUnitsInCart(
+                                                item.product.id) +
+                                            item.baseUnitsPerItem) ~/
+                                        item.baseUnitsPerItem,
                                     onDecrement: () =>
                                         activeCart.decrementItem(item.cartKey),
                                     onIncrement: () => _handleAddProduct(
@@ -758,9 +758,7 @@ class _PosBodyState extends State<_PosBody> {
                   else
                     _QtyStepper(
                       qty: inCartQty,
-                      canIncrement:
-                          (cart.totalBaseUnitsInCart(product.id) + 1) <=
-                              product.stock,
+                      maxStock: product.stock,
                       onDecrement: () => cart.decrementProduct(product.id),
                       onIncrement: () => _handleAddProduct(cart, product),
                     ),
@@ -777,22 +775,19 @@ class _PosBodyState extends State<_PosBody> {
 class _QtyStepper extends StatelessWidget {
   final int qty;
   final int? maxStock;
-  final bool? canIncrement;
   final VoidCallback onDecrement;
   final VoidCallback onIncrement;
 
   const _QtyStepper({
     required this.qty,
     this.maxStock,
-    this.canIncrement,
     required this.onDecrement,
     required this.onIncrement,
   });
 
   @override
   Widget build(BuildContext context) {
-    final allowIncrement =
-        canIncrement ?? (maxStock != null ? qty < maxStock! : true);
+    final allowIncrement = maxStock == null ? true : qty < maxStock!;
 
     return Row(
       mainAxisSize: MainAxisSize.min,
