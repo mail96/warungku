@@ -328,6 +328,7 @@ class _DebtsScreenState extends State<DebtsScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'debts_add_customer',
         onPressed: _openAddDebt,
         backgroundColor: AppColors.signalRed,
         foregroundColor: AppColors.surface,

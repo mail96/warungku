@@ -7,10 +7,16 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/app_links.dart';
 import '../dashboard/screens/dashboard_screen.dart';
 import '../debts/screens/debts_screen.dart';
+import 'models/assistant_chat_message.dart';
 import '../pos/screens/pos_screen.dart';
+import '../store/screens/store_members_screen.dart';
+import '../store/screens/store_settings_screen.dart';
+import '../store/models/store_access.dart';
 
 class HomeShell extends StatefulWidget {
-  const HomeShell({super.key});
+  const HomeShell({super.key, required this.access});
+
+  final StoreAccess access;
 
   @override
   State<HomeShell> createState() => _HomeShellState();
@@ -20,22 +26,31 @@ class _HomeShellState extends State<HomeShell> {
   // Default ke tab 0 (Beranda Laba Bersih) agar laporan harian langsung terlihat
   int _currentIndex = 0;
   int _dataSyncVersion = 0;
+  final List<AssistantChatMessage> _assistantMessages = [];
+  late StoreAccess _access;
 
-  static const _titles = [
-    'BERANDA LABA',
-    'KASIR CEPAT',
-    'STOK SEMBAKO',
-    'BUKU KASBON',
-  ];
+  @override
+  void initState() {
+    super.initState();
+    _access = widget.access;
+  }
 
   @override
   Widget build(BuildContext context) {
+    final access = _access;
     final pages = <Widget>[
       DashboardScreen(
         key: ValueKey('dashboard_$_dataSyncVersion'),
+        assistantMessages: _assistantMessages,
+        onOrderExecuted: () {
+          setState(() => _dataSyncVersion++);
+        },
       ),
       PosScreen(
         onCheckoutSuccess: () {
+          setState(() => _dataSyncVersion++);
+        },
+        onDigitalSaleSuccess: () {
           setState(() => _dataSyncVersion++);
         },
       ),
@@ -61,10 +76,41 @@ class _HomeShellState extends State<HomeShell> {
               ),
             ),
             const SizedBox(width: 10),
-            Text(_titles[_currentIndex]),
+            Expanded(
+              child: Text(
+                access.storeName,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ],
         ),
         actions: [
+          IconButton(
+            tooltip: 'Profil Warung',
+            icon: const Icon(Icons.storefront_sharp, color: AppColors.ink),
+            onPressed: () async {
+              final updated = await Navigator.of(context).push<StoreAccess>(
+                MaterialPageRoute<StoreAccess>(
+                  builder: (_) => StoreSettingsScreen(access: access),
+                ),
+              );
+              if (updated != null && mounted) {
+                setState(() => _access = updated);
+              }
+            },
+          ),
+          if (access.isOwner)
+            IconButton(
+              tooltip: 'Anggota Warung',
+              icon: const Icon(Icons.people_alt_sharp, color: AppColors.ink),
+              onPressed: () {
+                Navigator.of(context).push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => StoreMembersScreen(access: access),
+                  ),
+                );
+              },
+            ),
           if (kIsWeb)
             IconButton(
               tooltip: 'Unduh Aplikasi Android',

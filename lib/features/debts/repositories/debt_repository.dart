@@ -81,10 +81,8 @@ class DebtRepository {
 
   /// Mengambil daftar seluruh pelanggan (ringan untuk dropdown / autocomplete di kasir)
   Future<List<Customer>> fetchAllCustomers() async {
-    final data = await _client
-        .from('customers')
-        .select()
-        .order('name', ascending: true);
+    final data =
+        await _client.from('customers').select().order('name', ascending: true);
 
     return (data as List<dynamic>)
         .map((row) => Customer.fromJson(row as Map<String, dynamic>))
@@ -130,8 +128,7 @@ class DebtRepository {
 
     final payload = <String, dynamic>{
       'name': trimmedName,
-      'phone':
-          (phone != null && phone.trim().isNotEmpty) ? phone.trim() : null,
+      'phone': (phone != null && phone.trim().isNotEmpty) ? phone.trim() : null,
       'address': (address != null && address.trim().isNotEmpty)
           ? address.trim()
           : null,
@@ -182,7 +179,8 @@ class DebtRepository {
 
     final payload = <String, dynamic>{
       'customer_id': customerId,
-      'description': description.trim().isEmpty ? 'Kasbon Belanja' : description.trim(),
+      'description':
+          description.trim().isEmpty ? 'Kasbon Belanja' : description.trim(),
       'amount': amount,
       'paid_amount': initialPaid,
       'status': status,

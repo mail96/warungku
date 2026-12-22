@@ -10,21 +10,25 @@ class ExpenseRepository {
 
   Future<List<ExpenseItem>> fetchExpensesByDate(DateTime localDate) async {
     final startLocal = DateTime(localDate.year, localDate.month, localDate.day);
+    final endLocalExclusive =
+        DateTime(localDate.year, localDate.month, localDate.day + 1);
+    return fetchExpensesBetween(startLocal, endLocalExclusive);
+  }
+
+  Future<List<ExpenseItem>> fetchExpensesBetween(
+    DateTime localStart,
+    DateTime localEndExclusive,
+  ) async {
+    final startLocal =
+        DateTime(localStart.year, localStart.month, localStart.day);
     final endLocal = DateTime(
-      localDate.year,
-      localDate.month,
-      localDate.day,
-      23,
-      59,
-      59,
-      999,
-    );
+        localEndExclusive.year, localEndExclusive.month, localEndExclusive.day);
 
     final rows = await _client
         .from('expenses')
         .select('id, title, amount, created_at')
         .gte('created_at', startLocal.toUtc().toIso8601String())
-        .lte('created_at', endLocal.toUtc().toIso8601String())
+        .lt('created_at', endLocal.toUtc().toIso8601String())
         .order('created_at', ascending: false);
 
     return (rows as List<dynamic>)

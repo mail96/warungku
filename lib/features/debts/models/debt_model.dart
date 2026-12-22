@@ -1,4 +1,4 @@
-enum DebtStatus { unpaid, partial, paid }
+enum DebtStatus { unpaid, partial, paid, cancelled }
 
 class CustomerDebt {
   final String id;
@@ -31,6 +31,7 @@ class CustomerDebt {
   bool get isPaid => status == DebtStatus.paid || remainingAmount <= 0;
   bool get isPartial => status == DebtStatus.partial;
   bool get isUnpaid => status == DebtStatus.unpaid;
+  bool get isCancelled => status == DebtStatus.cancelled;
 
   factory CustomerDebt.fromJson(Map<String, dynamic> json) {
     final statusStr = json['status'] as String? ?? 'unpaid';

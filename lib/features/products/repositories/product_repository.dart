@@ -50,40 +50,53 @@ class ProductRepository {
     int? wholesalePrice,
     String? wholesaleBarcode,
   }) async {
-    final payload = {
-      'name': name.trim(),
-      'barcode':
-          (barcode == null || barcode.trim().isEmpty) ? null : barcode.trim(),
-      'unit': unit.trim().isEmpty ? 'pcs' : unit.trim(),
-      'buy_price': buyPrice,
-      'sell_price': sellPrice,
-      'stock': stock,
-      'min_stock': minStock,
-      'wholesale_unit':
-          (wholesaleUnit == null || wholesaleUnit.trim().isEmpty)
-              ? null
-              : wholesaleUnit.trim(),
-      'wholesale_conversion': wholesaleConversion,
-      'wholesale_price': wholesalePrice,
-      'wholesale_barcode':
-          (wholesaleBarcode == null || wholesaleBarcode.trim().isEmpty)
-              ? null
-              : wholesaleBarcode.trim(),
-    };
+    final productId = await _client.rpc(
+      'create_product_with_stock_history',
+      params: {
+        'p_name': name,
+        'p_barcode': barcode,
+        'p_unit': unit,
+        'p_buy_price': buyPrice,
+        'p_sell_price': sellPrice,
+        'p_stock': stock,
+        'p_min_stock': minStock,
+        'p_wholesale_unit': wholesaleUnit,
+        'p_wholesale_conversion': wholesaleConversion,
+        'p_wholesale_price': wholesalePrice,
+        'p_wholesale_barcode': wholesaleBarcode,
+      },
+    );
 
-    final inserted =
-        await _client.from('products').insert(payload).select().single();
+    final inserted = await _client
+        .from('products')
+        .select()
+        .eq('id', productId as String)
+        .single();
 
     return Product.fromJson(inserted);
   }
 
   Future<Product> updateProduct(Product product) async {
-    final updated = await _client
-        .from('products')
-        .update(product.toUpdateMap())
-        .eq('id', product.id)
-        .select()
-        .single();
+    await _client.rpc(
+      'update_product_with_stock_history',
+      params: {
+        'p_product_id': product.id,
+        'p_name': product.name,
+        'p_barcode': product.barcode,
+        'p_unit': product.unit,
+        'p_buy_price': product.buyPrice,
+        'p_sell_price': product.sellPrice,
+        'p_stock': product.stock,
+        'p_min_stock': product.minStock,
+        'p_wholesale_unit': product.wholesaleUnit,
+        'p_wholesale_conversion': product.wholesaleConversion,
+        'p_wholesale_price': product.wholesalePrice,
+        'p_wholesale_barcode': product.wholesaleBarcode,
+      },
+    );
+
+    final updated =
+        await _client.from('products').select().eq('id', product.id).single();
 
     return Product.fromJson(updated);
   }
@@ -100,38 +113,26 @@ class ProductRepository {
       throw ArgumentError('Jumlah kulakan harus lebih dari 0');
     }
 
-    final latestRow = await _client
-        .from('products')
-        .select('stock')
-        .eq('id', productId)
-        .single();
+    await _client.rpc(
+      'restock_product',
+      params: {
+        'p_product_id': productId,
+        'p_added_qty': addedQty,
+        'p_new_buy_price': newBuyPrice,
+        'p_new_sell_price': newSellPrice,
+      },
+    );
 
-    final currentStock = (latestRow['stock'] as num).toInt();
-
-    final updatePayload = <String, dynamic>{
-      'stock': currentStock + addedQty,
-      'buy_price': newBuyPrice,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    };
-
-    if (newSellPrice != null) {
-      updatePayload['sell_price'] = newSellPrice;
-    }
-
-    final updated = await _client
-        .from('products')
-        .update(updatePayload)
-        .eq('id', productId)
-        .select()
-        .single();
+    final updated =
+        await _client.from('products').select().eq('id', productId).single();
 
     return Product.fromJson(updated);
   }
 
   Future<void> archiveProduct(String productId) async {
-    await _client.from('products').update({
-      'is_active': false,
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    }).eq('id', productId);
+    await _client.rpc(
+      'archive_product_with_stock_history',
+      params: {'p_product_id': productId},
+    );
   }
 }

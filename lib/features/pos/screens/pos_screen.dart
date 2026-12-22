@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../digital_sales/screens/digital_sales_screen.dart';
 import '../../products/models/product_model.dart';
 import '../../products/repositories/product_repository.dart';
 import '../../scanner/screens/barcode_scanner_screen.dart';
@@ -13,22 +14,34 @@ import '../widgets/receipt_dialog.dart';
 
 class PosScreen extends StatelessWidget {
   final VoidCallback? onCheckoutSuccess;
+  final VoidCallback? onDigitalSaleSuccess;
 
-  const PosScreen({super.key, this.onCheckoutSuccess});
+  const PosScreen({
+    super.key,
+    this.onCheckoutSuccess,
+    this.onDigitalSaleSuccess,
+  });
 
   @override
   Widget build(BuildContext context) {
     return ChangeNotifierProvider(
       create: (_) => CartProvider(),
-      child: _PosBody(onCheckoutSuccess: onCheckoutSuccess),
+      child: _PosBody(
+        onCheckoutSuccess: onCheckoutSuccess,
+        onDigitalSaleSuccess: onDigitalSaleSuccess,
+      ),
     );
   }
 }
 
 class _PosBody extends StatefulWidget {
   final VoidCallback? onCheckoutSuccess;
+  final VoidCallback? onDigitalSaleSuccess;
 
-  const _PosBody({this.onCheckoutSuccess});
+  const _PosBody({
+    this.onCheckoutSuccess,
+    this.onDigitalSaleSuccess,
+  });
 
   @override
   State<_PosBody> createState() => _PosBodyState();
@@ -124,6 +137,16 @@ class _PosBodyState extends State<_PosBody> {
           duration: const Duration(seconds: 2),
         ),
       );
+  }
+
+  Future<void> _openDigitalSales() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => DigitalSalesScreen(
+          onSuccessfulSale: widget.onDigitalSaleSuccess,
+        ),
+      ),
+    );
   }
 
   Future<void> _openBarcodeScanner(CartProvider cart) async {
@@ -422,6 +445,24 @@ class _PosBodyState extends State<_PosBody> {
             ),
           ),
           const Divider(color: AppColors.ink, thickness: 1),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: OutlinedButton.icon(
+              onPressed: _openDigitalSales,
+              icon: const Icon(Icons.phone_android_sharp),
+              label: const Align(
+                alignment: Alignment.centerLeft,
+                child: Text('PENJUALAN DIGITAL / JASA'),
+              ),
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.ink,
+                side: const BorderSide(color: AppColors.ink),
+                alignment: Alignment.centerLeft,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+              ),
+            ),
+          ),
 
           // 2. Daftar Katalog Barang
           Expanded(

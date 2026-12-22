@@ -25,7 +25,7 @@ class _CheckoutBottomSheetState extends State<CheckoutBottomSheet> {
   final DebtRepository _debtRepo = DebtRepository();
 
   _PaymentMode _mode = _PaymentMode.cash;
-  late final TextEditingController _paymentController;
+  final TextEditingController _paymentController = TextEditingController();
   final TextEditingController _dpController = TextEditingController(text: '0');
 
   List<Customer> _customers = [];
@@ -39,9 +39,7 @@ class _CheckoutBottomSheetState extends State<CheckoutBottomSheet> {
   @override
   void initState() {
     super.initState();
-    _paymentController = TextEditingController(
-      text: widget.cart.totalAmount.toString(),
-    );
+    _paymentController.text = widget.cart.totalAmount.toString();
   }
 
   @override
@@ -535,7 +533,8 @@ class _CheckoutBottomSheetState extends State<CheckoutBottomSheet> {
                   labelText: 'Uang Muka / DP Sekarang (Rp)',
                   hintText: '0',
                   prefixText: 'Rp ',
-                  helperText: 'Jika pelanggan belum bayar sama sekali, biarkan 0.',
+                  helperText:
+                      'Jika pelanggan belum bayar sama sekali, biarkan 0.',
                 ),
               ),
               const SizedBox(height: 10),

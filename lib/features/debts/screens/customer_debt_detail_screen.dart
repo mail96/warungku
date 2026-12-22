@@ -10,6 +10,7 @@ import '../repositories/debt_repository.dart';
 import '../widgets/add_debt_dialog.dart';
 import '../widgets/customer_form_dialog.dart';
 import '../widgets/pay_debt_dialog.dart';
+import '../../store/store_access_scope.dart';
 
 class CustomerDebtDetailScreen extends StatefulWidget {
   final Customer customer;
@@ -62,17 +63,23 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
     }
   }
 
-  int get _totalDebt => _debts.fold(0, (sum, d) => sum + d.amount);
-  int get _totalPaid => _debts.fold(0, (sum, d) => sum + d.paidAmount);
+  int get _totalDebt => _debts
+      .where((debt) => !debt.isCancelled)
+      .fold(0, (sum, d) => sum + d.amount);
+  int get _totalPaid => _debts
+      .where((debt) => !debt.isCancelled)
+      .fold(0, (sum, d) => sum + d.paidAmount);
   int get _totalRemaining => _totalDebt - _totalPaid;
 
   void _copyWhatsAppReminder() {
     final remaining = _totalRemaining;
-    final unpaidItems = _debts.where((d) => !d.isPaid).toList();
+    final unpaidItems =
+        _debts.where((d) => !d.isPaid && !d.isCancelled).toList();
 
     final buffer = StringBuffer();
     buffer.writeln('Halo ${_currentCustomer.name},');
-    buffer.writeln('Salam dari Warung. Mengingatkan rincian catatan bon belanja:');
+    buffer.writeln(
+        'Salam dari Warung. Mengingatkan rincian catatan bon belanja:');
     buffer.writeln('--------------------------------');
 
     for (int i = 0; i < unpaidItems.length; i++) {
@@ -136,7 +143,8 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
           future: widget.repository.fetchDebtPayments(debt.id),
           builder: (context, snapshot) {
             final payments = snapshot.data ?? [];
-            final isLoading = snapshot.connectionState == ConnectionState.waiting;
+            final isLoading =
+                snapshot.connectionState == ConnectionState.waiting;
 
             return Container(
               padding: const EdgeInsets.all(20),
@@ -296,6 +304,7 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final isOwner = StoreAccessScope.of(context).isOwner;
     final remaining = _totalRemaining;
     final hasDebt = remaining > 0;
 
@@ -306,16 +315,18 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
         actions: [
-          IconButton(
-            tooltip: 'Edit Pelanggan',
-            icon: const Icon(Icons.edit_sharp),
-            onPressed: _editCustomer,
-          ),
-          IconButton(
-            tooltip: 'Hapus Pelanggan',
-            icon: const Icon(Icons.delete_outline_sharp),
-            onPressed: _confirmDeleteCustomer,
-          ),
+          if (isOwner)
+            IconButton(
+              tooltip: 'Edit Pelanggan',
+              icon: const Icon(Icons.edit_sharp),
+              onPressed: _editCustomer,
+            ),
+          if (isOwner)
+            IconButton(
+              tooltip: 'Hapus Pelanggan',
+              icon: const Icon(Icons.delete_outline_sharp),
+              onPressed: _confirmDeleteCustomer,
+            ),
         ],
       ),
       body: Column(
@@ -403,9 +414,8 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
                       Text(
                         hasDebt ? 'TOTAL SISA KASBON' : 'STATUS KASBON',
                         style: AppTheme.sectionLabel.copyWith(
-                          color: hasDebt
-                              ? AppColors.signalRed
-                              : AppColors.emerald,
+                          color:
+                              hasDebt ? AppColors.signalRed : AppColors.emerald,
                         ),
                       ),
                       const SizedBox(height: 4),
@@ -419,8 +429,9 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
                           style: TextStyle(
                             fontSize: 24,
                             fontWeight: FontWeight.w800,
-                            color:
-                                hasDebt ? AppColors.signalRed : AppColors.emerald,
+                            color: hasDebt
+                                ? AppColors.signalRed
+                                : AppColors.emerald,
                             fontFeatures: AppTheme.tabularFigures,
                           ),
                         ),
@@ -462,6 +473,7 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
+        heroTag: 'customer_debt_add',
         onPressed: _openAddDebt,
         backgroundColor: AppColors.signalRed,
         foregroundColor: AppColors.surface,
@@ -587,7 +599,7 @@ class _CustomerDebtDetailScreenState extends State<CustomerDebtDetailScreen> {
                               fontFeatures: AppTheme.tabularFigures,
                             ),
                           ),
-                          if (!debt.isPaid)
+                          if (!debt.isPaid && !debt.isCancelled)
                             Text(
                               'Sisa: ${AppFormatters.rupiah(debt.remainingAmount)}',
                               style: const TextStyle(
@@ -649,6 +661,24 @@ class _DebtStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (debt.isCancelled) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        decoration: BoxDecoration(
+          color: AppColors.paper,
+          border: Border.all(color: AppColors.inkSecondary),
+        ),
+        child: const Text(
+          'DIBATALKAN',
+          style: TextStyle(
+            fontSize: 10,
+            fontWeight: FontWeight.w800,
+            color: AppColors.inkSecondary,
+          ),
+        ),
+      );
+    }
+
     if (debt.isPaid) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),

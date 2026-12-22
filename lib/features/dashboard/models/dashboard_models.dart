@@ -1,3 +1,5 @@
+import '../../digital_sales/models/digital_sale.dart';
+
 class ExpenseItem {
   final String id;
   final String title;
@@ -95,8 +97,10 @@ class DailyTransaction {
     final totalAmount = (json['total_amount'] as num).toInt();
     final paymentAmount = (json['payment_amount'] as num).toInt();
 
-    final actualCash = cashCollected ?? (isKasbon ? paymentAmount : totalAmount);
-    final actualUnpaid = unpaidDebt ?? (isKasbon ? (totalAmount - actualCash).clamp(0, totalAmount) : 0);
+    final actualCash =
+        cashCollected ?? (isKasbon ? paymentAmount : totalAmount);
+    final actualUnpaid = unpaidDebt ??
+        (isKasbon ? (totalAmount - actualCash).clamp(0, totalAmount) : 0);
 
     return DailyTransaction(
       id: json['id'] as String,
@@ -143,6 +147,7 @@ class DailySummary {
   final int totalDebtPaidToday;
   final int totalNewDebtToday;
   final List<DailyTransaction> transactions;
+  final List<DigitalSale> digitalSales;
   final List<DailyDebtPayment> debtPayments;
   final List<ExpenseItem> expenses;
 
@@ -156,6 +161,7 @@ class DailySummary {
     required this.totalDebtPaidToday,
     required this.totalNewDebtToday,
     required this.transactions,
+    required this.digitalSales,
     required this.debtPayments,
     required this.expenses,
   });
@@ -164,7 +170,7 @@ class DailySummary {
   int get netProfit => totalGrossProfit - totalExpenses;
   bool get isNetLoss => netProfit < 0;
 
-  /// Total Uang Tunai Fisik Masuk Hari Ini (Tunai Kasir + Pelunasan Kasbon)
+  /// Uang tunai dari kasir/digital dan pelunasan kasbon yang masuk hari ini.
   int get totalCashIn => totalCashSales + totalDebtPaidToday;
 
   /// Uang Kas Bersih di Laci Kasir Hari Ini (Total Uang Masuk − Pengeluaran Operasional)
@@ -172,4 +178,74 @@ class DailySummary {
   bool get isDrawerNegative => netCashInDrawer < 0;
 
   int get transactionCount => transactions.length;
+  int get totalTransactionCount => transactions.length + digitalSales.length;
+  int get totalDigitalOmzet =>
+      digitalSales.fold(0, (sum, sale) => sum + sale.sellAmount);
+  int get totalDigitalHpp =>
+      digitalSales.fold(0, (sum, sale) => sum + sale.costAmount);
+  int get totalDigitalGrossProfit =>
+      digitalSales.fold(0, (sum, sale) => sum + sale.grossProfit);
+  int get digitalCashSales => digitalSales
+      .where((sale) => sale.paymentMethod == DigitalPaymentMethod.cash)
+      .fold(0, (sum, sale) => sum + sale.sellAmount);
+}
+
+class DailySalesRecap {
+  final DateTime date;
+  final int transactionCount;
+  final int totalOmzet;
+  final int cashSales;
+  final int kasbonSales;
+  final int digitalSaleCount;
+  final int digitalOmzet;
+  final int digitalCashSales;
+  final int totalGrossProfit;
+  final int totalExpenses;
+
+  const DailySalesRecap({
+    required this.date,
+    required this.transactionCount,
+    required this.totalOmzet,
+    required this.cashSales,
+    required this.kasbonSales,
+    this.digitalSaleCount = 0,
+    this.digitalOmzet = 0,
+    this.digitalCashSales = 0,
+    required this.totalGrossProfit,
+    required this.totalExpenses,
+  });
+
+  int get totalHpp => totalOmzet - totalGrossProfit;
+  int get netProfit => totalGrossProfit - totalExpenses;
+  bool get isNetLoss => netProfit < 0;
+}
+
+class MonthlySalesSummary {
+  final DateTime month;
+  final List<DailySalesRecap> days;
+
+  const MonthlySalesSummary({
+    required this.month,
+    required this.days,
+  });
+
+  int get totalTransactionCount => days.fold(
+        0,
+        (sum, day) => sum + day.transactionCount + day.digitalSaleCount,
+      );
+  int get totalOmzet => days.fold(0, (sum, day) => sum + day.totalOmzet);
+  int get totalCashSales => days.fold(0, (sum, day) => sum + day.cashSales);
+  int get totalKasbonSales => days.fold(0, (sum, day) => sum + day.kasbonSales);
+  int get totalDigitalOmzet =>
+      days.fold(0, (sum, day) => sum + day.digitalOmzet);
+  int get totalDigitalSaleCount =>
+      days.fold(0, (sum, day) => sum + day.digitalSaleCount);
+  int get totalDigitalCashSales =>
+      days.fold(0, (sum, day) => sum + day.digitalCashSales);
+  int get totalGrossProfit =>
+      days.fold(0, (sum, day) => sum + day.totalGrossProfit);
+  int get totalHpp => totalOmzet - totalGrossProfit;
+  int get totalExpenses => days.fold(0, (sum, day) => sum + day.totalExpenses);
+  int get netProfit => totalGrossProfit - totalExpenses;
+  bool get isNetLoss => netProfit < 0;
 }

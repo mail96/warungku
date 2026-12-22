@@ -4,7 +4,10 @@ import 'package:warungku/features/products/repositories/product_repository.dart'
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../inventory/screens/stock_history_screen.dart';
 import '../scanner/screens/barcode_scanner_screen.dart';
+import '../store/store_access_scope.dart';
+import '../suppliers/screens/suppliers_screen.dart';
 import '../widgets/restock_dialog.dart';
 import 'product_form_screen.dart';
 
@@ -110,6 +113,20 @@ class _ProductListScreenState extends State<ProductListScreen> {
     }
   }
 
+  Future<void> _openSuppliers() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const SuppliersScreen()),
+    );
+  }
+
+  Future<void> _openStockHistory() async {
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute(
+        builder: (_) => const StockHistoryScreen(),
+      ),
+    );
+  }
+
   Future<void> _openRestock(Product product) async {
     final result = await showDialog<RestockResult>(
       context: context,
@@ -147,6 +164,7 @@ class _ProductListScreenState extends State<ProductListScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final access = StoreAccessScope.of(context);
     final lowCount = _lowStockProducts.length;
     final visible = _visibleProducts;
 
@@ -280,6 +298,38 @@ class _ProductListScreenState extends State<ProductListScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(width: 8),
+                IconButton(
+                  onPressed: _openStockHistory,
+                  tooltip: 'Riwayat perubahan stok',
+                  icon: const Icon(
+                    Icons.history_sharp,
+                    color: AppColors.ink,
+                  ),
+                  style: IconButton.styleFrom(
+                    side: const BorderSide(color: AppColors.ink),
+                    minimumSize: const Size(48, 48),
+                    shape: const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.zero,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: access.isOwner ? _openSuppliers : null,
+                  icon: const Icon(Icons.storefront_sharp, size: 18),
+                  label: const Text('SUPPLIER'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: AppColors.ink,
+                    side: const BorderSide(color: AppColors.ink),
+                    minimumSize: const Size(88, 48),
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    textStyle: const TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -322,25 +372,30 @@ class _ProductListScreenState extends State<ProductListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _openForm(),
-        backgroundColor: AppColors.ink,
-        foregroundColor: AppColors.surface,
-        elevation: 0,
-        shape: const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
-        icon: const Icon(Icons.add_sharp),
-        label: const Text(
-          'BARANG BARU',
-          style: TextStyle(
-            fontWeight: FontWeight.w800,
-            letterSpacing: 0.8,
-          ),
-        ),
-      ),
+      floatingActionButton: access.isOwner
+          ? FloatingActionButton.extended(
+              heroTag: 'inventory_add_product',
+              onPressed: () => _openForm(),
+              backgroundColor: AppColors.ink,
+              foregroundColor: AppColors.surface,
+              elevation: 0,
+              shape:
+                  const RoundedRectangleBorder(borderRadius: BorderRadius.zero),
+              icon: const Icon(Icons.add_sharp),
+              label: const Text(
+                'BARANG BARU',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 0.8,
+                ),
+              ),
+            )
+          : null,
     );
   }
 
   Widget _buildBody(List<Product> visible) {
+    final access = StoreAccessScope.of(context);
     if (_isLoading) {
       return const Center(
         child: CircularProgressIndicator(color: AppColors.ink),
@@ -418,8 +473,8 @@ class _ProductListScreenState extends State<ProductListScreen> {
           return _ProductEditorialRow(
             index: index + 1,
             product: item,
-            onTapEdit: () => _openForm(product: item),
-            onTapRestock: () => _openRestock(item),
+            onTapEdit: access.isOwner ? () => _openForm(product: item) : null,
+            onTapRestock: access.isOwner ? () => _openRestock(item) : null,
           );
         },
       ),
@@ -477,8 +532,8 @@ class _FilterTabButton extends StatelessWidget {
 class _ProductEditorialRow extends StatelessWidget {
   final int index;
   final Product product;
-  final VoidCallback onTapEdit;
-  final VoidCallback onTapRestock;
+  final VoidCallback? onTapEdit;
+  final VoidCallback? onTapRestock;
 
   const _ProductEditorialRow({
     required this.index,
@@ -602,30 +657,31 @@ class _ProductEditorialRow extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 8),
-                InkWell(
-                  onTap: onTapRestock,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    decoration: BoxDecoration(
-                      color: isLow ? AppColors.signalRed : AppColors.surface,
-                      border: Border.all(
-                        color: isLow ? AppColors.signalRed : AppColors.ink,
+                if (onTapRestock != null)
+                  InkWell(
+                    onTap: onTapRestock,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
                       ),
-                    ),
-                    child: Text(
-                      '+ RESTOCK',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: isLow ? AppColors.surface : AppColors.ink,
+                      decoration: BoxDecoration(
+                        color: isLow ? AppColors.signalRed : AppColors.surface,
+                        border: Border.all(
+                          color: isLow ? AppColors.signalRed : AppColors.ink,
+                        ),
+                      ),
+                      child: Text(
+                        '+ RESTOCK',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 0.6,
+                          color: isLow ? AppColors.surface : AppColors.ink,
+                        ),
                       ),
                     ),
                   ),
-                ),
               ],
             ),
           ],
